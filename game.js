@@ -6,6 +6,8 @@ let history = [];
 let selected = null;
 let hint = null;
 let soundEnabled = false;
+let movePending = false;
+let soundError = null;
 
 const boardElement = document.getElementById("board");
 const targetElement = document.getElementById("target");
@@ -55,8 +57,29 @@ function shortestHint(state) {
 }
 
 function play(audio) {
+  audio.pause();
   audio.currentTime = 0;
-  audio.play().catch(error => console.error("Could not play game sound:", error));
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      audio.removeEventListener("ended", onEnded);
+      audio.removeEventListener("error", onError);
+    };
+    const onEnded = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error("Audio playback failed."));
+    };
+
+    audio.addEventListener("ended", onEnded, { once: true });
+    audio.addEventListener("error", onError, { once: true });
+    audio.play().catch(error => {
+      cleanup();
+      reject(error);
+    });
+  });
 }
 
 function renderSlot(index, piece, mini = false) {
@@ -67,7 +90,7 @@ function renderSlot(index, piece, mini = false) {
   } else {
     element.type = "button";
     element.className = "slot";
-    element.disabled = isComplete(board);
+    element.disabled = isComplete(board) || movePending;
     element.setAttribute("aria-label", `Slot ${index + 1} ${piece === "." ? "empty" : `${piece === "L" ? "left" : "right"} peg`}`);
     element.setAttribute("aria-pressed", String(selected === index));
     if (selected === index) element.classList.add("selected");
@@ -95,11 +118,9 @@ function renderSlot(index, piece, mini = false) {
     }
     element.append(pegArea);
   }
-  if (!mini) {
-    const tile = document.createElement("span");
-    tile.className = "tile";
-    element.append(tile);
-  }
+  const tile = document.createElement("span");
+  tile.className = "tile";
+  element.append(tile);
   return element;
 }
 
@@ -111,11 +132,16 @@ function render() {
   document.getElementById("moves-stat").textContent = history.length;
   document.getElementById("empty-stat").textContent = board.indexOf(".") + 1;
   document.getElementById("status-stat").textContent = finished ? "Complete" : "Playing";
-  document.getElementById("undo").disabled = history.length === 0;
+  document.getElementById("undo").disabled = history.length === 0 || movePending;
+  document.getElementById("restart").disabled = movePending;
+  document.getElementById("sound").disabled = movePending;
+  document.getElementById("hint").disabled = finished || movePending;
 
   const message = document.getElementById("message");
   message.className = "message";
-  if (finished) {
+  if (soundError) {
+    message.textContent = soundError;
+  } else if (finished) {
     message.textContent = `Swap complete in ${history.length} moves!`;
     message.classList.add("success");
   } else if (hint) {
@@ -127,45 +153,72 @@ function render() {
   }
 }
 
-function handleSlot(index) {
-  if (isComplete(board)) return;
+async function handleSlot(index) {
+  if (isComplete(board) || movePending) return;
   hint = null;
+  soundError = null;
   if (board[index] === "L" || board[index] === "R") {
     selected = selected === index ? null : index;
   } else if (selected !== null && destinations(board, selected).includes(index)) {
+    const start = selected;
+    if (soundEnabled) {
+      movePending = true;
+      render();
+      try {
+        await play(moveSound);
+      } catch (error) {
+        console.error("Could not play move sound; move was not made:", error);
+        movePending = false;
+        soundError = "Could not play move sound; the move was not made.";
+        render();
+        return;
+      }
+      movePending = false;
+    }
     history.push(board.slice());
-    board[index] = board[selected];
-    board[selected] = ".";
+    board[index] = board[start];
+    board[start] = ".";
     selected = null;
-    if (soundEnabled) play(moveSound);
-    if (isComplete(board) && soundEnabled) play(completionSound);
+    if (isComplete(board) && soundEnabled) {
+      play(completionSound).catch(error => {
+        console.error("Could not play completion sound:", error);
+        soundError = "Puzzle complete, but the completion sound could not play.";
+        render();
+      });
+    }
   }
   render();
 }
 
 document.getElementById("undo").addEventListener("click", () => {
-  if (!history.length) return;
+  if (movePending || !history.length) return;
   board = history.pop();
   selected = null;
   hint = null;
+  soundError = null;
   render();
 });
 document.getElementById("restart").addEventListener("click", () => {
+  if (movePending) return;
   board = START.slice();
   history = [];
   selected = null;
   hint = null;
+  soundError = null;
   render();
 });
 document.getElementById("sound").addEventListener("click", event => {
+  if (movePending) return;
   soundEnabled = !soundEnabled;
+  soundError = null;
   event.currentTarget.textContent = soundEnabled ? "Sound On" : "Sound Off";
   event.currentTarget.setAttribute("aria-pressed", String(soundEnabled));
 });
 document.getElementById("hint").addEventListener("click", () => {
-  if (isComplete(board)) return;
+  if (movePending || isComplete(board)) return;
   hint = shortestHint(board);
   selected = null;
+  soundError = null;
   render();
 });
 
