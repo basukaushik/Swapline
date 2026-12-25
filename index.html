@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b2b">
+  <meta name="description" content="Swapline is a classic peg-swapping puzzle. Exchange both groups across the open center slot.">
+  <title>Swapline</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header>
+      <p class="kicker">Classic swapping puzzle · 7 slots</p>
+      <h1>Swapline</h1>
+      <p class="sub">Exchange both groups of pegs across the open center slot.</p>
+    </header>
+
+    <section class="stats" aria-label="Game status">
+      <div class="stat"><small>Moves</small><b id="moves-stat">0</b></div>
+      <div class="stat"><small>Empty slot</small><b id="empty-stat">4</b></div>
+      <div class="stat"><small>Status</small><b id="status-stat">Playing</b></div>
+    </section>
+
+    <section class="game-layout">
+      <section class="panel board-panel">
+        <p class="eyebrow">Game board</p>
+        <div id="board" class="board" role="group" aria-label="Swapline game board"></div>
+        <div class="legend" aria-label="Board legend">
+          <span><i class="dot selected-dot"></i>Selected</span>
+          <span><i class="dot legal-dot"></i>Legal move</span>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="panel target-panel">
+          <p class="eyebrow">Target position</p>
+          <div id="target" class="mini-board" role="img" aria-label="Target board position"></div>
+        </section>
+        <section class="panel help-panel">
+          <p class="eyebrow">How to play</p>
+          <p>Move a <strong>left peg</strong> right or a <strong>right peg</strong> left. Step into an empty slot or jump over one peg into the next empty slot.</p>
+        </section>
+      </aside>
+    </section>
+
+    <p id="message" class="message" role="status" aria-live="polite">Select a peg to see its legal moves.</p>
+
+    <div class="controls" aria-label="Game controls">
+      <button id="undo" type="button" disabled>Undo</button>
+      <button id="restart" type="button">Restart</button>
+      <button id="sound" type="button" aria-pressed="false">Sound Off</button>
+      <button id="hint" type="button">Hint</button>
+    </div>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
