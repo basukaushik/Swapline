@@ -6,14 +6,13 @@ let history = [];
 let selected = null;
 let hint = null;
 let soundEnabled = false;
-let movePending = false;
 let soundError = null;
 
 const boardElement = document.getElementById("board");
 const targetElement = document.getElementById("target");
-const moveSound = new Audio("assets/move.wav");
+const moveSound = new Audio("assets/knight-move.mp3");
 moveSound.preload = "auto";
-moveSound.volume = 0.28;
+moveSound.volume = 0.25;
 const completionSound = new Audio("assets/complete.mp3");
 completionSound.preload = "auto";
 completionSound.volume = 0.55;
@@ -57,7 +56,6 @@ function shortestHint(state) {
 }
 
 function play(audio) {
-  audio.pause();
   audio.currentTime = 0;
   return audio.play();
 }
@@ -70,7 +68,7 @@ function renderSlot(index, piece, mini = false) {
   } else {
     element.type = "button";
     element.className = "slot";
-    element.disabled = isComplete(board) || movePending;
+    element.disabled = isComplete(board);
     element.setAttribute("aria-label", `Slot ${index + 1} ${piece === "." ? "empty" : `${piece === "L" ? "left" : "right"} peg`}`);
     element.setAttribute("aria-pressed", String(selected === index));
     if (selected === index) element.classList.add("selected");
@@ -112,10 +110,8 @@ function render() {
   document.getElementById("moves-stat").textContent = history.length;
   document.getElementById("empty-stat").textContent = board.indexOf(".") + 1;
   document.getElementById("status-stat").textContent = finished ? "Complete" : "Playing";
-  document.getElementById("undo").disabled = history.length === 0 || movePending;
-  document.getElementById("restart").disabled = movePending;
-  document.getElementById("sound").disabled = movePending;
-  document.getElementById("hint").disabled = finished || movePending;
+  document.getElementById("undo").disabled = history.length === 0;
+  document.getElementById("hint").disabled = finished;
 
   const message = document.getElementById("message");
   message.className = "message";
@@ -135,8 +131,8 @@ function render() {
   }
 }
 
-async function handleSlot(index) {
-  if (isComplete(board) || movePending) return;
+function handleSlot(index) {
+  if (isComplete(board)) return;
   hint = null;
   soundError = null;
   if (board[index] === "L" || board[index] === "R") {
@@ -144,18 +140,11 @@ async function handleSlot(index) {
   } else if (selected !== null && destinations(board, selected).includes(index)) {
     const start = selected;
     if (soundEnabled) {
-      movePending = true;
-      render();
-      try {
-        await play(moveSound);
-      } catch (error) {
-        console.error("Could not play move sound; move was not made:", error);
-        movePending = false;
-        soundError = "Could not play move sound; the move was not made.";
+      play(moveSound).catch(error => {
+        console.error("Could not play move sound:", error);
+        soundError = "Could not play move sound.";
         render();
-        return;
-      }
-      movePending = false;
+      });
     }
     history.push(board.slice());
     board[index] = board[start];
@@ -173,7 +162,7 @@ async function handleSlot(index) {
 }
 
 document.getElementById("undo").addEventListener("click", () => {
-  if (movePending || !history.length) return;
+  if (!history.length) return;
   board = history.pop();
   selected = null;
   hint = null;
@@ -181,7 +170,6 @@ document.getElementById("undo").addEventListener("click", () => {
   render();
 });
 document.getElementById("restart").addEventListener("click", () => {
-  if (movePending) return;
   board = START.slice();
   history = [];
   selected = null;
@@ -190,14 +178,13 @@ document.getElementById("restart").addEventListener("click", () => {
   render();
 });
 document.getElementById("sound").addEventListener("click", event => {
-  if (movePending) return;
   soundEnabled = !soundEnabled;
   soundError = null;
   event.currentTarget.textContent = soundEnabled ? "Sound On" : "Sound Off";
   event.currentTarget.setAttribute("aria-pressed", String(soundEnabled));
 });
 document.getElementById("hint").addEventListener("click", () => {
-  if (movePending || isComplete(board)) return;
+  if (isComplete(board)) return;
   hint = shortestHint(board);
   selected = null;
   soundError = null;
