@@ -146,6 +146,8 @@ function render() {
     message.classList.add("success");
   } else if (hint) {
     message.textContent = `Hint: move slot ${hint[0] + 1} to slot ${hint[1] + 1}.`;
+  } else if (selected !== null && destinations(board, selected).length === 0) {
+    message.textContent = `Peg at slot ${selected + 1} has no legal moves. Select another peg.`;
   } else if (selected !== null) {
     message.textContent = `Peg at slot ${selected + 1} selected · Choose a marked destination.`;
   } else {
