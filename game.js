@@ -59,27 +59,7 @@ function shortestHint(state) {
 function play(audio) {
   audio.pause();
   audio.currentTime = 0;
-  return new Promise((resolve, reject) => {
-    const cleanup = () => {
-      audio.removeEventListener("ended", onEnded);
-      audio.removeEventListener("error", onError);
-    };
-    const onEnded = () => {
-      cleanup();
-      resolve();
-    };
-    const onError = () => {
-      cleanup();
-      reject(new Error("Audio playback failed."));
-    };
-
-    audio.addEventListener("ended", onEnded, { once: true });
-    audio.addEventListener("error", onError, { once: true });
-    audio.play().catch(error => {
-      cleanup();
-      reject(error);
-    });
-  });
+  return audio.play();
 }
 
 function renderSlot(index, piece, mini = false) {
